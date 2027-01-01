@@ -72,8 +72,10 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (!testOptions.manual) {
-      // Fixed steps; a long hitch is dropped rather than replayed.
-      this.accMs += Math.min(delta, 100) * testOptions.speed;
+      // Phaser smooths the scene delta and caps it at 1/60 s for the first
+      // 120 frames after startup or focus. Feed actual frame time to the
+      // fixed-step match clock, retaining the existing cap on long hitches.
+      this.accMs += Math.min(this.game.loop.rawDelta, 100) * testOptions.speed;
       while (this.accMs >= SIM.stepMs && this.scene.isActive()) {
         this.accMs -= SIM.stepMs;
         this.simStep();

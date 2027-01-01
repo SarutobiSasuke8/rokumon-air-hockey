@@ -68,3 +68,25 @@ for (const status of ["serving", "playing", "complete"]) {
   checks += 1;
 }
 console.log(`${checks} mouse, touch, keyboard and restart checks passed`);
+
+// During startup and refocus Phaser can pass a smoothed scene delta.
+// Check the actual number of input samples taken by the fixed-step loop.
+for (const hz of [30, 60, 120, 144]) {
+  const rawDelta = 1000 / hz;
+  let steps = 0;
+  const context = {
+    accMs: 0, actions: { restartPressed: () => false },
+    game: { loop: { rawDelta } }, scene: { isActive: () => true },
+    simStep() { steps++; }, draw() {},
+  };
+  for (let frame = 1; frame <= hz; frame++) {
+    GameScene.prototype.update.call(context, frame * rawDelta, Math.min(rawDelta, 1000 / 60));
+    assert.ok(Math.abs(frame * rawDelta - steps * SIM.stepMs) <= SIM.stepMs + 1e-6,
+      `${hz} Hz frame ${frame} drifted by more than one physics tick`);
+  }
+  const before = steps;
+  context.game.loop.rawDelta = 3000;
+  GameScene.prototype.update.call(context, 4000, 16);
+  assert.ok(Math.abs((steps - before) * SIM.stepMs - 100) <= SIM.stepMs + 1e-6, "100 ms hitch cap");
+}
+console.log("30/60/120/144 Hz input cadence and hitch cap passed");
